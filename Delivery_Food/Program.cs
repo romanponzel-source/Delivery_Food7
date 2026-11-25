@@ -5,7 +5,7 @@ namespace FoodDelivery
 {
     internal class Program
     {
-
+        // Головний цикл меню: програма працює, поки користувач сам не вибере «0»
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
@@ -19,6 +19,8 @@ namespace FoodDelivery
                 Console.WriteLine("3 — доставки кур'єрів за тиждень");
                 Console.WriteLine("0 — вихід");
                 Console.Write("Ваш вибір: ");
+
+                // Читаємо рядок, а не число: Enter чи літера не обвалять програму
                 string choice = Console.ReadLine()?.Trim();
                 Console.WriteLine();
 
@@ -29,15 +31,15 @@ namespace FoodDelivery
                         Pause();
                         break;
                     case "2":
-                        Console.WriteLine("Поки не зроблено.");
+                        ShowCostTable();
                         Pause();
                         break;
                     case "3":
-                        Console.WriteLine("Поки не зроблено.");
+                        ShowCouriersTable();
                         Pause();
                         break;
                     case "0":
-                        running = false;
+                        running = false; // єдиний спосіб вийти з циклу
                         Console.WriteLine("До побачення.");
                         break;
                     default:
@@ -48,6 +50,7 @@ namespace FoodDelivery
             }
         }
 
+        // Пауза, щоб результат не зникав одразу після дії
         static void Pause()
         {
             Console.WriteLine("\nНатисніть будь-яку клавішу...");
@@ -55,6 +58,7 @@ namespace FoodDelivery
             Console.Clear();
         }
 
+        // Пункт 1: довідка про тему проєкту
         static void ShowAbout()
         {
             Console.WriteLine("Тема проєкту: №20 — Доставка їжі.");
@@ -73,6 +77,124 @@ namespace FoodDelivery
             Console.WriteLine("  int    — код статусу (значення з довідника «Статус»)");
             Console.WriteLine();
             Console.WriteLine("Підсумкова величина: середній час доставки по кожному кур'єру.");
+        }
+
+        // Пункт 2: табулювання функції — вартість доставки залежно від відстані
+        static void ShowCostTable()
+        {
+            const double start = 0.5;      // початок проміжку, км
+            const double end = 5.0;        // кінець проміжку, км
+            const double step = 0.5;       // дробовий крок, км
+            const double baseFee = 30;     // фіксована плата за виклик, грн
+            const double perKm = 8;        // ціна за кілометр, грн
+            const double nightRate = 1.25; // нічний тариф дорожчий на 25%
+
+            Console.WriteLine("Вартість доставки залежно від відстані");
+            Console.WriteLine("День: 30 грн + 8 грн/км. Ніч: на 25% дорожче.");
+            Console.WriteLine();
+
+            Console.WriteLine("{0,15}{1,15}{2,15}", "Відстань, км", "День, грн", "Ніч, грн");
+            Console.WriteLine(new string('-', 45));
+
+            // 1e-9 — запас на похибку дробових чисел, щоб не зникла остання стрічка
+            for (double x = start; x <= end + 1e-9; x += step)
+            {
+                double day = baseFee + perKm * x;
+                double night = day * nightRate;
+                Console.WriteLine($"{x,15:F1}{day,15:F2}{night,15:F2}");
+            }
+        }
+
+        // Пункт 3: таблиця на два входи — кур'єри (рядки) × дні тижня (стовпці)
+        static void ShowCouriersTable()
+        {
+            const int MaxRows = 20; // найбільше кур'єрів
+            const int MaxCols = 7;  // у тижні сім днів
+            string[] days = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд" };
+
+            // Межі таблиці питаємо в користувача
+            int rows = ReadCount("Скільки кур'єрів (рядків, 1–20): ", MaxRows);
+            if (rows < 0)
+            {
+                return; // помилку вже показано — нічого не малюємо
+            }
+            int cols = ReadCount("Скільки днів (стовпців, 1–7): ", MaxCols);
+            if (cols < 0)
+            {
+                return;
+            }
+
+            Console.WriteLine();
+            Console.WriteLine("Кількість доставлених замовлень за тиждень");
+            Console.WriteLine();
+
+            int[] colTotals = new int[cols]; // підсумки стовпців
+            int grandTotal = 0;              // загальний підсумок
+            int lineWidth = 10 + 6 * cols + 8;
+
+            // Шапка: порожнє місце під стовпець із назвами кур'єрів
+            Console.Write("{0,-10}", "Кур'єр");
+            for (int c = 0; c < cols; c++)
+            {
+                Console.Write("{0,6}", days[c]);
+            }
+            Console.WriteLine("{0,8}", "Разом");
+            Console.WriteLine(new string('-', lineWidth));
+
+            // Зовнішній цикл веде рядки, внутрішній — стовпці
+            for (int r = 1; r <= rows; r++)
+            {
+                int rowSum = 0; // підсумок рядка обнуляється для кожного кур'єра
+                Console.Write("{0,-10}", "Кур'єр " + r);
+                for (int c = 0; c < cols; c++)
+                {
+                    int n = Deliveries(r, c);
+                    Console.Write("{0,6}", n);
+                    rowSum += n;
+                    colTotals[c] += n;
+                }
+                Console.WriteLine("{0,8}", rowSum); // перехід на новий рядок — після внутрішнього циклу
+                grandTotal += rowSum;
+            }
+
+            // Рядок підсумків під таблицею
+            Console.WriteLine(new string('-', lineWidth));
+            Console.Write("{0,-10}", "Разом");
+            for (int c = 0; c < cols; c++)
+            {
+                Console.Write("{0,6}", colTotals[c]);
+            }
+            Console.WriteLine("{0,8}", grandTotal);
+        }
+
+        // Умовна кількість доставок кур'єра r у день c (навчальні дані: від 2 до 10)
+        static int Deliveries(int r, int c)
+        {
+            return (r * 3 + c * 5 + r * c) % 9 + 2;
+        }
+
+        // Запитує ціле число від 1 до max. Якщо ввід неправильний — повідомляє й повертає -1
+        static int ReadCount(string prompt, int max)
+        {
+            Console.Write(prompt);
+            string text = Console.ReadLine();
+
+            if (!int.TryParse(text, out int value))
+            {
+                Console.WriteLine("Помилка: потрібно ввести ціле число.");
+                return -1;
+            }
+            if (value <= 0)
+            {
+                Console.WriteLine("Помилка: число має бути більшим за нуль.");
+                return -1;
+            }
+            if (value > max)
+            {
+                Console.WriteLine($"Помилка: число не може бути більшим за {max}.");
+                return -1;
+            }
+            return value;
         }
     }
 }
