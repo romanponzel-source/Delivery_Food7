@@ -144,7 +144,7 @@ namespace FoodDelivery
             // Зовнішній цикл веде рядки, внутрішній — стовпці
             for (int r = 1; r <= rows; r++)
             {
-                int rowSum = 0; // підсумок рядка обнуляється для кожного кур'єра
+                int rowSum = 0; 
                 Console.Write("{0,-10}", "Кур'єр " + r);
                 for (int c = 0; c < cols; c++)
                 {
@@ -153,7 +153,7 @@ namespace FoodDelivery
                     rowSum += n;
                     colTotals[c] += n;
                 }
-                Console.WriteLine("{0,8}", rowSum); // перехід на новий рядок — після внутрішнього циклу
+                Console.WriteLine("{0,8}", rowSum); 
                 grandTotal += rowSum;
             }
 
@@ -167,13 +167,10 @@ namespace FoodDelivery
             Console.WriteLine("{0,8}", grandTotal);
         }
 
-        // Умовна кількість доставок кур'єра r у день c (навчальні дані: від 2 до 10)
         static int Deliveries(int r, int c)
         {
             return (r * 3 + c * 5 + r * c) % 9 + 2;
         }
-
-        // Запитує ціле число від 1 до max. Якщо ввід неправильний — повідомляє й повертає -1
         static int ReadCount(string prompt, int max)
         {
             Console.Write(prompt);
