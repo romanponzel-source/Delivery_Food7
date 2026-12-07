@@ -19,11 +19,6 @@ namespace FoodDelivery
         {
             Console.OutputEncoding = Encoding.UTF8;
 
-            // Масив сум замовлень живе в Main і передається в методи параметрами
-            const int Capacity = 100;
-            double[] orderSums = new double[Capacity];
-            int sumCount = 0;
-
             bool running = true;
             while (running)
             {
@@ -38,12 +33,6 @@ namespace FoodDelivery
                     case "1": ShowAbout(); Pause(); break;
                     case "2": ShowCostTable(); Pause(); break;
                     case "3": ShowCouriersTable(); Pause(); break;
-                    case "4":
-                        double newSum = ReadDouble("Сума замовлення, грн (0–99999): ", 0, 99999);
-                        AddValue(orderSums, ref sumCount, newSum, Capacity);
-                        Console.WriteLine($"Елементів у масиві: {sumCount}.");
-                        Pause();
-                        break;
                     case "0":
                         running = false; // єдиний спосіб вийти з циклу
                         break;
@@ -64,7 +53,6 @@ namespace FoodDelivery
             Console.WriteLine("1 — довідка");
             Console.WriteLine("2 — вартість доставки залежно від відстані");
             Console.WriteLine("3 — доставки кур'єрів за тиждень");
-            Console.WriteLine("4 — додати суму замовлення");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -236,20 +224,6 @@ namespace FoodDelivery
         static int Deliveries(int r, int c)
         {
             return (r * 3 + c * 5 + r * c) % 9 + 2;
-        }
-
-        // Додає значення в кінець масиву. Лічильник іде через ref — інакше зміна не вийде з методу
-        static void AddValue(double[] values, ref int count, double newValue, int capacity)
-        {
-            if (count == capacity)
-            {
-                Console.WriteLine("Місця більше немає.");
-                return;
-            }
-
-            values[count] = newValue;
-            count++;
-            Console.WriteLine($"Додано суму {newValue:F2} грн під номером {count}.");
         }
 
         // Питає ціле число від min до max, поки користувач не введе прийнятне
