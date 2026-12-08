@@ -14,15 +14,29 @@ namespace FoodDelivery
         const int MaxCols = 7;  // у тижні сім днів
         static readonly string[] Days = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд" };
 
+        const int Capacity = 100;   // скільки комірок виділено — не змінюється
+        const int MaxClient = 13;   // найбільша довжина тексту — за шириною стовпця
+        const int MaxAddress = 17;
+        const int MaxItem = 19;
+        const int MaxCourier = 9;
+
+        // Паралельні масиви: значення одного замовлення лежать під однаковим індексом
+        static int[] ids = new int[Capacity];            // номер
+        static string[] clients = new string[Capacity];  // клієнт
+        static string[] addresses = new string[Capacity];// адреса
+        static string[] items = new string[Capacity];    // склад замовлення
+        static double[] amounts = new double[Capacity];  // сума
+        static string[] couriers = new string[Capacity]; // кур'єр
+        static string[] acceptedAt = new string[Capacity];  // час прийняття, «ГГ:хх»
+        static string[] deliveredAt = new string[Capacity]; // час доставки, «ГГ:хх»
+        static int[] statusIds = new int[Capacity];      // код статусу (1–4)
+        static int count = 0;   // скільки комірок зайнято
+        static int nextId = 1;  // наступний номер замовлення
+
         // Головний цикл меню: програма працює, поки користувач сам не вибере «0»
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
-
-            // Масив сум замовлень живе в Main і передається в методи параметрами
-            const int Capacity = 100;
-            double[] orderSums = new double[Capacity];
-            int sumCount = 0;
 
             bool running = true;
             while (running)
@@ -35,17 +49,10 @@ namespace FoodDelivery
 
                 switch (choice)
                 {
-                    case "1": ShowAbout(); Pause(); break;
-                    case "2": ShowCostTable(); Pause(); break;
-                    case "3": ShowCouriersTable(); Pause(); break;
-                    case "4":
-                        double newSum = ReadDouble("Сума замовлення, грн (0–99999): ", 0, 99999);
-                        AddValue(orderSums, ref sumCount, newSum, Capacity);
-                        Console.WriteLine($"Елементів у масиві: {sumCount}.");
-                        Pause();
-                        break;
-                    case "6": PrintValues(orderSums, sumCount); Pause(); break;
-                    case "7": ShowStatistics(orderSums, sumCount); Pause(); break;
+                    case "2": AddOrder(); Pause(); break;
+                    case "4": ShowAbout(); Pause(); break;
+                    case "5": ShowCostTable(); Pause(); break;
+                    case "6": ShowCouriersTable(); Pause(); break;
                     case "0":
                         running = false; // єдиний спосіб вийти з циклу
                         break;
@@ -63,12 +70,10 @@ namespace FoodDelivery
         static void ShowMenu()
         {
             Console.WriteLine("=== Доставка їжі ===");
-            Console.WriteLine("1 — довідка");
-            Console.WriteLine("2 — вартість доставки залежно від відстані");
-            Console.WriteLine("3 — доставки кур'єрів за тиждень");
-            Console.WriteLine("4 — додати суму замовлення");
-            Console.WriteLine("6 — показати суми");
-            Console.WriteLine("7 — статистика сум");
+            Console.WriteLine("2 — додати замовлення");
+            Console.WriteLine("4 — довідка");
+            Console.WriteLine("5 — вартість доставки залежно від відстані");
+            Console.WriteLine("6 — доставки кур'єрів за тиждень");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -242,89 +247,125 @@ namespace FoodDelivery
             return (r * 3 + c * 5 + r * c) % 9 + 2;
         }
 
-        // Додає значення в кінець масиву. Лічильник іде через ref — інакше зміна не вийде з методу
-        static void AddValue(double[] values, ref int count, double newValue, int capacity)
+        // Питає текст завдовжки від 2 до maxLength символів
+        static string ReadText(string prompt, int maxLength)
         {
-            if (count == capacity)
+            while (true)
             {
-                Console.WriteLine("Місця більше немає.");
-                return;
-            }
+                Console.Write(prompt);
+                string input = Console.ReadLine();
+                string text = input == null ? "" : input.Trim();
 
-            values[count] = newValue;
-            count++;
-            Console.WriteLine($"Додано суму {newValue:F2} грн під номером {count}.");
+                if (text.Length < 2)
+                {
+                    Console.WriteLine("Помилка: потрібно щонайменше 2 символи.");
+                    continue;
+                }
+                if (text.Length > maxLength)
+                {
+                    Console.WriteLine($"Помилка: не більше {maxLength} символів.");
+                    continue;
+                }
+                return text;
+            }
         }
 
-        // Виводить масив до count таблицею з номерами. Нічого не питає з клавіатури
-        static void PrintValues(double[] values, int count)
+        // Перевіряє час у форматі ГГ:хх. У normalized повертає його як «ГГ:хх»
+        static bool TryParseTime(string text, out string normalized)
         {
-            if (count == 0)
+            normalized = "";
+            if (text == null)
             {
-                Console.WriteLine("Масив порожній.");
-                return;
+                return false;
             }
-
-            Console.WriteLine("{0,5}{1,15}", "№", "Сума, грн");
-            Console.WriteLine(new string('-', 20));
-            for (int i = 0; i < count; i++)
+            if (!DateTime.TryParseExact(text.Trim(), "H:mm", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out DateTime time))
             {
-                Console.WriteLine("{0,5}{1,15:F2}", i + 1, values[i]);
+                return false;
             }
-            Console.WriteLine($"\nЕлементів: {count}.");
+            normalized = time.ToString("HH:mm", CultureInfo.InvariantCulture);
+            return true;
         }
 
-        // Шукає найбільше значення. Повертає false для порожнього набору;
-        // max і number віддаються через out (number — номер, що починається з 1)
-        static bool FindMax(double[] values, int count, out double max, out int number)
+        // Питає час, поки користувач не введе його правильно
+        static string ReadTime(string prompt)
         {
-            max = 0;
-            number = 0;
-            if (count == 0)
+            while (true)
+            {
+                Console.Write(prompt);
+                if (TryParseTime(Console.ReadLine(), out string time))
+                {
+                    return time;
+                }
+                Console.WriteLine("Помилка: потрібен час у форматі ГГ:хх, наприклад 12:45.");
+            }
+        }
+
+        // Питає час доставки, який не може бути раніше за час прийняття
+        static string ReadDeliveryTime(string accepted)
+        {
+            while (true)
+            {
+                string delivered = ReadTime("Час доставки (ГГ:хх): ");
+                if (ToMinutes(delivered) >= ToMinutes(accepted))
+                {
+                    return delivered;
+                }
+                Console.WriteLine("Помилка: час доставки не може бути раніше за час прийняття.");
+            }
+        }
+
+        // Переводить «ГГ:хх» у хвилини від початку доби
+        static int ToMinutes(string time)
+        {
+            int hours = int.Parse(time.Substring(0, 2));
+            int minutes = int.Parse(time.Substring(3, 2));
+            return hours * 60 + minutes;
+        }
+
+        // Єдине місце, де заповнюються всі масиви. Повертає false, якщо сховище заповнене
+        static bool StoreOrder(string client, string address, string item, double amount,
+            string courier, string accepted, string delivered, int status)
+        {
+            if (count == Capacity)
             {
                 return false;
             }
 
-            max = values[0]; // починаємо з першого елемента, а не з нуля
-            number = 1;
-            for (int i = 1; i < count; i++)
-            {
-                if (values[i] > max)
-                {
-                    max = values[i];
-                    number = i + 1;
-                }
-            }
+            ids[count] = nextId;
+            clients[count] = client;
+            addresses[count] = address;
+            items[count] = item;
+            amounts[count] = amount;
+            couriers[count] = courier;
+            acceptedAt[count] = accepted;
+            deliveredAt[count] = delivered;
+            statusIds[count] = status;
+            count++;   // лічильники збільшуємо лише після присвоєнь
+            nextId++;
             return true;
         }
 
-        // Рахує суму й середнє. Для порожнього набору середнє дорівнює нулю, а не NaN
-        static void Statistics(double[] values, int count, out double sum, out double average)
+        // Додає замовлення: спершу збирає всі поля в локальні змінні, потім записує в масиви
+        static void AddOrder()
         {
-            sum = 0;
-            for (int i = 0; i < count; i++)
+            if (count == Capacity)
             {
-                sum += values[i];
-            }
-            average = count > 0 ? sum / count : 0;
-        }
-
-        // Збирає результати двох методів і виводить їх
-        static void ShowStatistics(double[] values, int count)
-        {
-            if (count == 0)
-            {
-                Console.WriteLine("Масив порожній: статистики немає.");
+                Console.WriteLine("Сховище заповнене, видаліть щось зайве.");
                 return;
             }
 
-            Statistics(values, count, out double sum, out double average);
-            FindMax(values, count, out double max, out int number);
+            string client = ReadText("Клієнт: ", MaxClient);
+            string address = ReadText("Адреса: ", MaxAddress);
+            string item = ReadText("Склад замовлення: ", MaxItem);
+            double amount = ReadDouble("Сума, грн (0–99999): ", 0, 99999);
+            string courier = ReadText("Кур'єр: ", MaxCourier);
+            string accepted = ReadTime("Час прийняття (ГГ:хх): ");
+            string delivered = ReadDeliveryTime(accepted);
+            int status = ReadInt("Код статусу (1–4): ", 1, 4);
 
-            Console.WriteLine($"Елементів: {count}");
-            Console.WriteLine($"Сума: {sum:F2} грн");
-            Console.WriteLine($"Середня: {average:F2} грн");
-            Console.WriteLine($"Найбільша: {max:F2} грн (номер {number})");
+            StoreOrder(client, address, item, amount, courier, accepted, delivered, status);
+            Console.WriteLine($"Додано замовлення №{ids[count - 1]}.");
         }
 
         // Питає ціле число від min до max, поки користувач не введе прийнятне

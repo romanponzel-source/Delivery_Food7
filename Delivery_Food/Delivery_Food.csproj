@@ -7,4 +7,14 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <Compile Remove="commit1_Program.cs" />
+    <Compile Remove="commit2_Program.cs" />
+    <Compile Remove="commit3_Program.cs" />
+    <Compile Remove="commit4_Program.cs" />
+    <Compile Remove="step2_Program.cs" />
+    <Compile Remove="step3_Program.cs" />
+    <Compile Remove="step4_Program.cs" />
+  </ItemGroup>
+
 </Project>
